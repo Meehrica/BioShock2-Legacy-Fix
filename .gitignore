@@ -1,0 +1,6 @@
+*.exe
+*.png
+test-copy*/
+Test.cs
+*.zip
+*.pdb
