@@ -42,17 +42,17 @@ public class Window : Form {
   bool ru=Patch.Installed(path);
   text.Enabled=audio.Enabled=!ru;
   text.Checked=audio.Checked=!ru;
-  mode.Text=ru?"Русификатор найден. Доступен только фикс разрешения.":"Для перевода потребуется локальный пакет BioShock2-Legacy-RU.exe.";
+  mode.Text=ru?"Русификатор найден. Доступны только исправления.":"Для перевода потребуется локальный пакет BioShock2-Legacy-RU.exe.";
   restore.Enabled=File.Exists(Path.Combine(path,@"Meehrica-BS2-0.1-FOV\changes.txt"))||File.Exists(Path.Combine(path,@"Meehrica-BS2-0.1\changes.txt"));
  }
  public Window(){
   Text="BioShock 2: Legacy Edition • Meehrica";
-  Font=new Font("Segoe UI",10);ClientSize=new Size(710,492);
+  Font=new Font("Segoe UI",10);ClientSize=new Size(710,598);
   BackColor=Color.FromArgb(9,35,41);ForeColor=Color.FromArgb(230,239,231);
   FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
   var title=Place(new Label(),"BIOSHOCK  2",26,15,365,48);
   title.Font=new Font("Georgia",24,FontStyle.Bold);title.ForeColor=gold;
-  Place(new Label(),"LEGACY EDITION     /     0.1.0  BETA",420,30,270,30).ForeColor=gold;
+  Place(new Label(),"LEGACY EDITION     /     0.2.0  BETA",420,30,270,30).ForeColor=gold;
   Place(new Label(),"Папка игры в Steam",30,79,620,25);
   Place(folder,FindGame(),30,109,532,32);
   ButtonAt(new Button(),"Обзор…",573,103,107).Click+=delegate{
@@ -70,16 +70,32 @@ public class Window : Form {
   profile.SelectedIndex=f==75?1:f==98?2:0;
   fix.CheckedChanged+=delegate{profile.Enabled=fix.Checked;};
   Place(new Label(),"Тестовый режим. Угол обзора применяется при движении вперёд с клавиатуры.\nЕсли V свободна, её можно нажать для повторной проверки.",30,281,650,55);
-  Place(status,"Закройте игру перед установкой.",30,340,650,45).ForeColor=gold;
-  ButtonAt(restore,"Откатить изменения",30,393,218).Click+=delegate{Start(true);};
-  ButtonAt(apply,"Установить",462,393,218).Click+=delegate{Start(false);};
+  Place(new Label(),"КАТСЦЕНЫ НА ДВИЖКЕ   /   отдельный фикс",30,338,640,26).ForeColor=gold;
+  Place(new Label(),"Можно применить поверх 0.1.0. Меняет EXE игры.",30,369,650,26);
+  ButtonAt(new Button(),"Убрать боковые полосы",30,399,305).Click+=delegate{ChangeScenes(false);};
+  ButtonAt(new Button(),"Вернуть полосы",349,399,331).Click+=delegate{ChangeScenes(true);};
+  Place(status,"Закройте игру перед установкой.",30,446,650,45).ForeColor=gold;
+  ButtonAt(restore,"Откат перевода / FOV",30,499,218).Click+=delegate{Start(true);};
+  ButtonAt(apply,"Установить",462,499,218).Click+=delegate{Start(false);};
   apply.BackColor=gold;apply.ForeColor=BackColor;
-  var author=Place(new LinkLabel(),"Meehrica",30,453,92,27);
+  var author=Place(new LinkLabel(),"Meehrica",30,559,92,27);
   author.LinkColor=gold;author.LinkClicked+=delegate{Process.Start(new ProcessStartInfo("https://steamcommunity.com/id/meehrica/"){UseShellExecute=true});};
-  Place(new Label(),"Текст — ZoG Forum Team     /     Озвучка — Siberian Studio",125,453,560,27);
+  Place(new Label(),"Текст — ZoG Forum Team     /     Озвучка — Siberian Studio",125,559,560,27);
   folder.TextChanged+=delegate{UpdateMode();};
   UpdateMode();
   FormClosing+=delegate(object s,FormClosingEventArgs e){e.Cancel=busy;};
+ }
+ async void ChangeScenes(bool undo){
+  string root=folder.Text.Trim().Trim('"');
+  if(!Path.IsPathRooted(root)){status.Text="Выберите папку игры.";return;}
+  if(!undo&&MessageBox.Show(this,"Изменить EXE игры? Оригинал будет сохранён. Цифровая подпись изменённого файла потеряет силу. Если игра не запустится, нажмите «Вернуть полосы».","Тестовый фикс катсцен",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+  busy=true;Enabled=false;
+  try{
+   status.Text="Проверка EXE…";
+   await Task.Run(()=>Scenes.Set(root,undo));
+   status.Text=undo?"Оригинальный EXE восстановлен.":"Фикс сцен установлен. Запустите игру через Steam.";
+  }catch(Exception e){status.Text="Проверьте состояние игры.";MessageBox.Show(this,e.Message,Text);}
+  finally{Enabled=true;busy=false;}
  }
  async void Start(bool undo){
   string root=folder.Text.Trim().Trim('"');

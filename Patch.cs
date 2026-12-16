@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -24,7 +24,8 @@ public class Patch {
  static void Require(bool ok,string error){if(!ok)throw new IOException(error);}
  public static void Game(string root){
   string exe=Path.Combine(root,Exe);
-  Require(File.Exists(exe) && Hash(exe)=="4ed92c550254a0d31822e3edb0d65b838dd5bdf1a23fa20e5003beaf59b384a0","Нужна BioShock 2 Legacy Edition, Steam 27329463. Проверьте папку и версию.");
+  string sha=File.Exists(exe)?Hash(exe):"";
+  Require(sha==Scenes.Original || sha==Scenes.Wide,"Нужна BioShock 2 Legacy Edition, Steam 27329463. Проверьте папку и версию.");
   Require(Process.GetProcessesByName("Bioshock2HD").Length==0,"Сначала закройте игру.");
  }
  static string[][] Rows(){
