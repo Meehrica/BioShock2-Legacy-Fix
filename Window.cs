@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Drawing;
 using System.Windows.Forms;
@@ -42,8 +42,8 @@ public class Window : Form {
   bool ru=Patch.Installed(path);
   text.Enabled=audio.Enabled=!ru;
   text.Checked=audio.Checked=!ru;
-  mode.Text=ru?"Русификатор найден. Доступны только исправления.":"Для перевода потребуется локальный пакет BioShock2-Legacy-RU.exe.";
-  restore.Enabled=File.Exists(Path.Combine(path,@"Meehrica-BS2-0.1-FOV\changes.txt"))||File.Exists(Path.Combine(path,@"Meehrica-BS2-0.1\changes.txt"));
+  mode.Text=ru?"Русификатор найден. Доступны только исправления.":"Текст и озвучка включены. Установленные файлы будут пропущены.";
+  restore.Enabled=File.Exists(Path.Combine(path,@"Meehrica-BS2-2-FOV\changes.txt"))||File.Exists(Path.Combine(path,@"Meehrica-BS2-2\changes.txt"));
  }
  public Window(){
   Text="BioShock 2: Legacy Edition • Meehrica";
@@ -52,7 +52,7 @@ public class Window : Form {
   FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
   var title=Place(new Label(),"BIOSHOCK  2",26,15,365,48);
   title.Font=new Font("Georgia",24,FontStyle.Bold);title.ForeColor=gold;
-  Place(new Label(),"LEGACY EDITION     /     0.2.0  BETA",420,30,270,30).ForeColor=gold;
+  Place(new Label(),"LEGACY EDITION     /     2.1.0  BETA",420,30,270,30).ForeColor=gold;
   Place(new Label(),"Папка игры в Steam",30,79,620,25);
   Place(folder,FindGame(),30,109,532,32);
   ButtonAt(new Button(),"Обзор…",573,103,107).Click+=delegate{
@@ -67,11 +67,12 @@ public class Window : Form {
   profile.Items.AddRange(new[]{"Выберите формат экрана","21:9   ·   2560×1080 / 3440×1440 / 3840×1600","32:9   ·   5120×1440 / 3840×1080"});
   var bounds=Screen.PrimaryScreen.Bounds;
   int f=Patch.Fov(bounds.Width,bounds.Height);
+  fix.Checked=profile.Enabled=f!=0;
   profile.SelectedIndex=f==75?1:f==98?2:0;
   fix.CheckedChanged+=delegate{profile.Enabled=fix.Checked;};
   Place(new Label(),"Тестовый режим. Угол обзора применяется при движении вперёд с клавиатуры.\nЕсли V свободна, её можно нажать для повторной проверки.",30,281,650,55);
   Place(new Label(),"КАТСЦЕНЫ НА ДВИЖКЕ   /   отдельный фикс",30,338,640,26).ForeColor=gold;
-  Place(new Label(),"Можно применить поверх 0.1.0. Меняет EXE игры.",30,369,650,26);
+  Place(new Label(),"Для сцен на движке. Изменяет EXE игры.",30,369,650,26);
   ButtonAt(new Button(),"Убрать боковые полосы",30,399,305).Click+=delegate{ChangeScenes(false);};
   ButtonAt(new Button(),"Вернуть полосы",349,399,331).Click+=delegate{ChangeScenes(true);};
   Place(status,"Закройте игру перед установкой.",30,446,650,45).ForeColor=gold;
@@ -104,12 +105,7 @@ public class Window : Form {
   int f=profile.SelectedIndex==1?75:profile.SelectedIndex==2?98:0;
   if(!undo&&fix.Checked&&f==0){status.Text="Выберите профиль монитора или снимите галочку фикса.";return;}
   if(!fix.Checked)f=0;
-  string pack=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,Patch.Pack);
-  if(!undo&&(t||a)&&!File.Exists(pack)){
-   using(var d=new OpenFileDialog{Title="Выберите прежний пакет русификатора",Filter="Пакет перевода|*.exe",FileName=Patch.Pack}){
-    if(d.ShowDialog()!=DialogResult.OK)return;pack=d.FileName;
-   }
-  }
+  string pack=Application.ExecutablePath;
   if(undo&&MessageBox.Show("Отменить изменения этой версии установщика?","Откат",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
   busy=true;Enabled=false;
   try{

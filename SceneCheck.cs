@@ -5,7 +5,7 @@ using System.Drawing;
 class SceneCheck{
  static void Fail(Action a){try{a();}catch(IOException){return;}throw new Exception("not blocked");}
  [STAThread] static void Main(string[] args){
-  string root=Path.GetFullPath("test-copy-final");
+  string root=Path.GetFullPath("test-copy-210");
   string file=Path.Combine(root,Patch.Exe);
   if(Patch.Hash(file)!=Scenes.Original)throw new Exception("fixture");
   Application.EnableVisualStyles();

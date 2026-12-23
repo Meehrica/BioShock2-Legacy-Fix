@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -14,8 +14,8 @@ using Microsoft.Win32;
 
 public class Patch {
  public static readonly string Ini=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"BioshockHD\Bioshock2\User.ini");
- public const string Pack="BioShock2-Legacy-RU.exe";
- public const string Backup="BioShock2LegacyRU.Backup";
+ const string Prior="0b16cd20fdb77ba4f86e257407e3369ff7d8c18a9ff5833a61c3880deedb67cf";
+ public const string Backup="Meehrica-BS2-Backup";
  public const string Exe=@"Build\Final\Bioshock2HD.exe";
  public static string Hash(string path) {
   using(var f=File.OpenRead(path)) using(var h=SHA256.Create())
@@ -53,11 +53,31 @@ public class Patch {
   edited=Regex.Replace(edited,@"(?im)^V=(?=\r*$)","V="+cmd);
   return raw.Remove(section.Index,section.Length).Insert(section.Index,edited);
  }
+ static void Expand(ZipArchiveEntry entry,string input,string output){
+  using(var reader=new BinaryReader(entry.Open()))
+  using(var src=File.OpenRead(input))
+  using(var dst=File.Create(output)){
+   byte[] buffer=new byte[131072];
+   long remaining=entry.Length;
+   while(remaining>0){
+    int len=reader.ReadInt32();remaining-=4;
+    Stream from=reader.BaseStream;
+    if(len<0){src.Position=reader.ReadInt32();remaining-=4;from=src;len=checked(-len);}
+    else remaining-=len;
+    Require(remaining>=0&&len>0&&dst.Position+len<600000000,"Ошибка пакета.");
+    while(len>0){
+     int n=from.Read(buffer,0,Math.Min(len,buffer.Length));
+     if(n==0)throw new EndOfStreamException();
+     dst.Write(buffer,0,n);len-=n;
+    }
+   }
+  }
+ }
  public static void Run(string root,string ini,bool text,bool audio,int fov,string pack,bool undo,Action<string> info){
   Game(root);
   string pc=Path.Combine(root,@"ContentBaked\pc"),save=Path.Combine(root,Backup);
-  string state=Path.Combine(root,"Meehrica-BS2-0.1"),log=Path.Combine(state,"changes.txt");
-  string overlay=Path.Combine(root,"Meehrica-BS2-0.1-FOV");
+  string state=Path.Combine(root,"Meehrica-BS2-2"),log=Path.Combine(state,"changes.txt");
+  string overlay=Path.Combine(root,"Meehrica-BS2-2-FOV");
   if(Directory.Exists(overlay)||(!undo&&!text&&!audio&&File.Exists(log)&&!File.Exists(Path.Combine(state,"User.ini")))){
    state=overlay;
    log=Path.Combine(state,"changes.txt");
@@ -76,13 +96,22 @@ public class Patch {
   if(ru){
    Require(!Directory.Exists(Path.Combine(root,"Install_Rus"))&&!Directory.Exists(Path.Combine(root,"SibSpchUninst")),"Удалите старые русификаторы и проверьте целостность игры в Steam.");
    info("Проверка пакета перевода…");
-   Require(File.Exists(pack)&&Hash(pack)=="91aae415ebbba20e4978817c1b90925171b084b15a377ae3c44cf6bc2190189b","Укажите исходный BioShock2-Legacy-RU.exe от 14.12.2026.");
    foreach(var r in Rows()){
     string dst=Path.Combine(pc,r[1]);
     info("Проверка · "+Path.GetFileName(dst));
-    Require(File.Exists(dst)&&Hash(dst)==r[2],"Отличается "+r[1]+". Удалите прежний перевод и проверьте файлы в Steam.");
+    if(r[0]=="cache"&&!File.Exists(dst))continue;
+    string h=File.Exists(dst)?Hash(dst):"";
+    if(h==r[3])continue;
+    bool prior=r[1]=="Localizedint.lbf"&&h==Prior;
+    Require(h==r[2]||prior,"Отличается "+r[1]+". Удалите прежний перевод и проверьте файлы в Steam.");
+    if(prior){
+     string clean=Path.Combine(root,"BioShock2LegacyRU.Backup",r[1]);
+     Require(File.Exists(clean)&&Hash(clean)==r[2],"Отсутствует исходная копия текста. Восстановите игру через Steam.");
+     r[2]=Prior;
+    }
     if((text&&(r[0]=="cache"||r[0]=="text"))||(audio&&r[0]=="audio"))selected.Add(r);
    }
+   Require(selected.Count>0||edited!=null,"Выбранный перевод уже установлен.");
   }
   string stage=Path.Combine(root,".bs2-stage-"+Guid.NewGuid().ToString("N"));
   Directory.CreateDirectory(stage);
@@ -93,7 +122,7 @@ public class Patch {
      string tmp=Path.Combine(stage,r[1]);
      if(r[0]!="cache"){
       Directory.CreateDirectory(Path.GetDirectoryName(tmp));
-      zip.GetEntry(r[1]).ExtractToFile(tmp);
+      Expand(zip.GetEntry(r[1]),Path.Combine(r[2]==Prior?Path.Combine(root,"BioShock2LegacyRU.Backup"):pc,r[1]),tmp);
       Require(Hash(tmp)==r[3],"Ошибка проверки "+r[1]);
      }
      actions.Add(new[]{r[1],r[2],r[3]});
@@ -155,12 +184,12 @@ public class Patch {
   var files=new List<string[]>();
   foreach(var a in actions){
    bool cfg=a[0]=="User.ini";
-   Require(a.Length==3 && (cfg||rows.Any(r=>r[0]!="check"&&r[1]==a[0]&&r[2]==a[1]&&r[3]==a[2])),"Неверная запись отката.");
+   Require(a.Length==3 && (cfg||rows.Any(r=>r[0]!="check"&&r[1]==a[0]&&(r[2]==a[1]||(a[0]=="Localizedint.lbf"&&a[1]==Prior))&&r[3]==a[2])),"Неверная запись отката.");
    string dst=cfg?ini:Path.Combine(root,@"ContentBaked\pc",a[0]);
    string old=Path.Combine(cfg?state:Path.Combine(root,Backup),a[0]);
    Require(File.Exists(old)&&Hash(old)==a[1],"Ошибка копии "+a[0]);
    string now=File.Exists(dst)?Hash(dst):"-";
-   Require(now==a[2]||now==a[1],"После установки изменён "+a[0]+". Сохраните изменения и верните установленную версию перед откатом.");
+   Require((a[2]=="-"&&now=="-")||now==a[2]||now==a[1],"После установки изменён "+a[0]+". Сохраните изменения и верните установленную версию перед откатом.");
    files.Add(new[]{dst,old,a[1]});
   }
   foreach(var f in files){
